@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
-import Pusher from 'pusher-js'; // ✅ 1. Import Pusher
+import Pusher from 'pusher-js';
 import useAuth from "../hooks/useAuth";
 import {
   FaBox,
@@ -12,6 +12,7 @@ import {
   FaMoon,
   FaSun,
   FaSearch,
+  FaFileContract, // ✅ 1. Import new icon for the Reports tab
 } from "react-icons/fa";
 import {
   PieChart,
@@ -26,13 +27,14 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import ItemsTable from "../components/ItemsTable";
+import ReportsTab from '../components/ReportsTab'; // ✅ 2. Import the new ReportsTab component
 import "../App.css";
 
-// ✅ 2. A reusable notification banner component
+// A reusable notification banner component
 const NotificationBanner = ({ message, onDismiss, type = 'info' }) => {
   useEffect(() => {
     if (message) {
-      const timer = setTimeout(() => onDismiss(), 6000); // Hide after 6 seconds
+      const timer = setTimeout(() => onDismiss(), 6000);
       return () => clearTimeout(timer);
     }
   }, [message, onDismiss]);
@@ -51,27 +53,20 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
 
-  // --- COMPONENT STATE ---
-  const [items, setItems] = useState([]); // This is now our real-time source of truth
+  // --- STATE MANAGEMENT ---
+  const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
-  const [formData, setFormData] = useState({
-    name: "", description: "", location: "", dateLost: "", type: "", status: "pending", category: "general", image: null,
-  });
+  const [formData, setFormData] = useState({ name: "", description: "", location: "", dateLost: "", type: "", status: "pending", category: "general", image: null });
   const [editMode, setEditMode] = useState(false);
   const [editItemId, setEditItemId] = useState(null);
-  const [error, setError] = useState(""); // For static errors
+  const [error, setError] = useState("");
   const [previewImage, setPreviewImage] = useState(null);
-
-  // ✅ 3. State for real-time notifications
   const [notification, setNotification] = useState('');
   const [adminNotification, setAdminNotification] = useState('');
 
-
-  // --- 4. DATA FETCHING & REAL-TIME LOGIC ---
-
-  // This effect runs ONLY ONCE to get the initial list of items.
+  // --- DATA FETCHING & REAL-TIME LOGIC ---
   useEffect(() => {
     const fetchItems = async () => {
       try {
@@ -87,90 +82,48 @@ export default function AdminDashboard() {
     fetchItems();
   }, [token]);
 
-  // This effect runs ONLY ONCE to set up all Pusher listeners.
   useEffect(() => {
     console.log('[Pusher DEBUG] AdminDashboard: Initializing Pusher...');
-    const pusher = new Pusher(process.env.REACT_APP_PUSHER_KEY, {
-      cluster: process.env.REACT_APP_PUSHER_CLUSTER,
-    });
-
-    // A. Subscribe to the PUBLIC 'items-channel'
+    const pusher = new Pusher(process.env.REACT_APP_PUSHER_KEY, { cluster: process.env.REACT_APP_PUSHER_CLUSTER });
     const itemsChannel = pusher.subscribe('items-channel');
     console.log('[Pusher DEBUG] AdminDashboard: Subscribed to items-channel.');
 
-    itemsChannel.bind('new-item', (data) => {
-      console.log('[Pusher DEBUG Admin] Received new-item:', data);
-      setItems((prevItems) => [data.item, ...prevItems]);
-      setNotification(`New item added: ${data.item.name}`);
-    });
+    itemsChannel.bind('new-item', data => { setItems(prev => [data.item, ...prev]); setNotification(`New item added: ${data.item.name}`); });
+    itemsChannel.bind('item-updated', data => { setItems(prev => prev.map(item => (item.id === data.item.id ? data.item : item))); setNotification(`Item updated: ${data.item.name}`); });
+    itemsChannel.bind('item-deleted', data => { setItems(prev => prev.filter(item => item.id !== parseInt(data.itemId))); setNotification(`Item #${data.itemId} was removed.`); });
 
-    itemsChannel.bind('item-updated', (data) => {
-      console.log('[Pusher DEBUG Admin] Received item-updated:', data);
-      setItems((prevItems) => prevItems.map((item) => (item.id === data.item.id ? data.item : item)));
-      setNotification(`Item updated: ${data.item.name}`);
-    });
-
-    itemsChannel.bind('item-deleted', (data) => {
-      console.log('[Pusher DEBUG Admin] Received item-deleted:', data);
-      setItems((prevItems) => prevItems.filter((item) => item.id !== parseInt(data.itemId)));
-      setNotification(`Item #${data.itemId} was removed.`);
-    });
-
-    // B. Subscribe to the PRIVATE 'admin-channel' for claims
     const adminChannel = pusher.subscribe('admin-channel');
     console.log('[Pusher DEBUG] AdminDashboard: Subscribed to admin-channel.');
+    adminChannel.bind('new-claim', data => { setAdminNotification(data.message); });
 
-    adminChannel.bind('new-claim', (data) => {
-      console.log('[Pusher DEBUG Admin] Received new-claim:', data);
-      setAdminNotification(data.message); // Use the dedicated admin notification state
-    });
-
-    // C. CRUCIAL: Cleanup function to prevent memory leaks
     return () => {
       console.log('[Pusher DEBUG Admin] Unsubscribing from all channels and disconnecting.');
       pusher.unsubscribe('items-channel');
       pusher.unsubscribe('admin-channel');
       pusher.disconnect();
     };
-  }, []); // The empty dependency array ensures this runs only once.
+  }, []);
 
-
-  // --- 5. UPDATED EVENT HANDLERS (No more manual re-fetching!) ---
-
+  // --- EVENT HANDLERS ---
   const toggleDark = () => setDarkMode(!darkMode);
-
-  const logout = () => {
-    localStorage.clear();
-    navigate("/login");
-  };
+  const logout = () => { localStorage.clear(); navigate("/login"); };
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
-    if (name === "image") {
-      setFormData({ ...formData, image: files[0] });
-    } else {
-      setFormData({ ...formData, [name]: value });
-    }
+    setFormData(prev => ({ ...prev, [name]: files ? files[0] : value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     const form = new FormData();
-    Object.keys(formData).forEach((key) => {
-      if (formData[key]) form.append(key, formData[key]);
-    });
-
+    Object.keys(formData).forEach(key => { if (formData[key]) form.append(key, formData[key]); });
     try {
       if (editMode) {
         await API.put(`/items/${editItemId}`, form, { headers: { Authorization: `Bearer ${token}` } });
       } else {
         await API.post("/items", form, { headers: { Authorization: `Bearer ${token}` } });
       }
-      // The Pusher 'new-item' or 'item-updated' event will now handle the UI update.
-      console.log('[ACTION DEBUG] Form submitted successfully. Waiting for Pusher to update UI.');
-      
-      // Reset form state
       setFormData({ name: "", description: "", location: "", dateLost: "", type: "", status: "pending", category: "general", image: null });
       setEditMode(false);
       setEditItemId(null);
@@ -183,12 +136,8 @@ export default function AdminDashboard() {
   const loadEdit = (item) => {
     setEditMode(true);
     setEditItemId(item.id);
-    setFormData({
-      name: item.name, description: item.description, location: item.location,
-      dateLost: item.dateLost?.split("T")[0], type: item.type, status: item.status,
-      category: item.category || "general", image: null,
-    });
-    // Scroll to the top to see the form
+    setFormData({ name: item.name, description: item.description, location: item.location, dateLost: item.dateLost?.split("T")[0], type: item.type, status: item.status, category: item.category || "general", image: null });
+    setActiveTab("items");
     window.scrollTo(0, 0);
   };
 
@@ -196,8 +145,6 @@ export default function AdminDashboard() {
     const next = item.status === "pending" ? "approved" : item.status === "approved" ? "resolved" : "pending";
     try {
       await API.put(`/items/${item.id}`, { status: next }, { headers: { Authorization: `Bearer ${token}` } });
-      // The Pusher 'item-updated' event will handle the UI update.
-      console.log(`[ACTION DEBUG] Toggled status for item #${item.id}. Waiting for Pusher.`);
     } catch (err) {
       setError("Failed to update status.");
       console.error("Failed to update status:", err);
@@ -208,44 +155,27 @@ export default function AdminDashboard() {
     if (!window.confirm("Are you sure you want to delete this item?")) return;
     try {
       await API.delete(`/items/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-      // The Pusher 'item-deleted' event will handle the UI update.
-      console.log(`[ACTION DEBUG] Deleted item #${id}. Waiting for Pusher.`);
-    } catch (err)      {
+    } catch (err) {
       setError("Failed to delete item.");
       console.error("Failed to delete item:", err);
     }
   };
 
-
-  // --- 6. DERIVED STATE (Calculated on every render from real-time `items` state) ---
-
-  const filteredItems = items.filter((item) => {
+  // --- DERIVED STATE ---
+  const filteredItems = items.filter(item => {
     const term = search.toLowerCase();
-    return (
-      item.name?.toLowerCase().includes(term) ||
-      item.description?.toLowerCase().includes(term) ||
-      item.location?.toLowerCase().includes(term) ||
-      item.uploader?.name?.toLowerCase().includes(term)
-    );
+    return `${item.name} ${item.description} ${item.location} ${item.uploader?.name}`.toLowerCase().includes(term);
   });
-
   const totalItems = items.length;
-  const totalLost = items.filter((i) => i.type === "missing").length;
-  const totalFound = items.filter((i) => i.type === "found").length;
-  const totalPending = items.filter((i) => i.status === "pending").length;
-
+  const totalLost = items.filter(i => i.type === "missing").length;
+  const totalFound = items.filter(i => i.type === "found").length;
+  const totalPending = items.filter(i => i.status === "pending").length;
   const pieData = [{ name: "Lost", value: totalLost }, { name: "Found", value: totalFound }];
-  const barData = [
-    { name: "Pending", value: totalPending },
-    { name: "Approved", value: items.filter((i) => i.status === "approved").length },
-    { name: "Resolved", value: items.filter((i) => i.status === "resolved").length },
-  ];
+  const barData = [ { name: "Pending", value: totalPending }, { name: "Approved", value: items.filter(i => i.status === "approved").length }, { name: "Resolved", value: items.filter(i => i.status === "resolved").length }, ];
   const COLORS = ["#FF6B6B", "#4ECDC4", "#FFD93D"];
-  const categories = [...new Set(items.map((i) => i.category || "general"))];
+  const categories = [...new Set(items.map(i => i.category || "general"))];
 
-
-  // --- 7. JSX RENDER ---
-
+  // --- JSX RENDER ---
   return (
     <div className={`d-flex ${darkMode ? "bg-dark text-light" : "bg-light text-dark"}`} style={{ minHeight: "100vh" }}>
       {/* Sidebar */}
@@ -254,6 +184,8 @@ export default function AdminDashboard() {
         <ul className="nav flex-column">
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("dashboard")}><FaChartPie className="me-2" /> Dashboard</button></li>
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("items")}><FaBox className="me-2" /> All Items</button></li>
+          {/* ✅ 3. Add the Reports tab to the sidebar */}
+          <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("reports")}><FaFileContract className="me-2" /> Reports</button></li>
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("categories")}><FaFolder className="me-2" /> Categories</button></li>
         </ul>
         <hr />
@@ -302,11 +234,16 @@ export default function AdminDashboard() {
             <ItemsTable items={filteredItems} onEdit={loadEdit} onDelete={deleteItem} onToggleStatus={toggleStatus} />
           </div>
         )}
+        
+        {/* ✅ 4. Render the ReportsTab component and pass the real-time items state */}
+        {activeTab === "reports" && (
+            <ReportsTab items={items} />
+        )}
 
         {activeTab === "categories" && (
           <div>
             <h2 className="fw-bold mb-4">📁 Categories</h2>
-            {categories.map((cat) => (<div key={cat} className="mb-4"><h5 className="text-capitalize">{cat}</h5><ItemsTable items={items.filter((i) => (i.category || "general") === cat)} readOnly={true} /></div>))}
+            {categories.map((cat) => (<div key={cat} className="mb-4"><h5 className="text-capitalize">{cat}</h5><ItemsTable items={items.filter(i => (i.category || "general") === cat)} readOnly={true} /></div>))}
           </div>
         )}
       </div>
