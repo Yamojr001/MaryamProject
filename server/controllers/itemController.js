@@ -1,5 +1,6 @@
 // server/controllers/itemController.js
 const { Item, User } = require("../models");
+const pusher = require('../config/pusher'); // 1. IMPORT PUSHER
 
 // =============================
 // Create new item
@@ -19,10 +20,16 @@ exports.createItem = async (req, res) => {
       location,
       dateLost,
       type,
-      category, 
+      category,
       status: status || "pending",
       image,
       uploaderId: req.userId,
+    });
+
+    // 2. TRIGGER PUSHER EVENT ON NEW ITEM
+    await pusher.trigger("items-channel", "new-item", {
+      message: `A new item was added: ${newItem.name}`,
+      item: newItem,
     });
 
     res.status(201).json(newItem);
@@ -110,6 +117,12 @@ exports.updateItem = async (req, res) => {
 
     await item.update(req.body);
 
+    // 3. TRIGGER PUSHER EVENT ON ITEM UPDATE
+    await pusher.trigger("items-channel", "item-updated", {
+        message: `Item #${id} has been updated.`,
+        item: item, // Send the updated item data
+    });
+
     console.log(`✅ Item ${id} updated by admin ${req.userId}`);
     res.json(item);
   } catch (err) {
@@ -133,9 +146,16 @@ exports.deleteItem = async (req, res) => {
 
     await item.destroy();
 
+    // 4. TRIGGER PUSHER EVENT ON ITEM DELETE
+    await pusher.trigger("items-channel", "item-deleted", {
+        message: `Item #${id} has been deleted.`,
+        itemId: id, // Send the ID so the frontend knows which item to remove
+    });
+
     console.log(`✅ Item ${id} deleted by admin ${req.userId}`);
     res.json({ message: "Item deleted successfully" });
-  } catch (err) {
+  } catch (err)
+ {
     console.error("❌ Error deleting item:", err);
     res.status(500).json({ message: "Error deleting item" });
   }

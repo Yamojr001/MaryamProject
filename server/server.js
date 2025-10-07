@@ -2,6 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 const sequelize = require("./config/db");
+const searchRoutes = require('./routes/searchRoutes');
 require("dotenv").config();
 
 const app = express();
@@ -17,7 +18,9 @@ app.use("/uploads", express.static("uploads"));
 // Routes
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/items", require("./routes/itemRoutes"));
-app.use("/api/claims", require("./routes/claimRoutes")); 
+app.use("/api/claims", require("./routes/claimRoutes"));
+// app.use("/api/search", require("./routes/searchRoutes"));
+app.use('/api/search', searchRoutes)
 
 const claimRoutes = require("./routes/claimRoutes");
 app.use("/api/claims", claimRoutes);

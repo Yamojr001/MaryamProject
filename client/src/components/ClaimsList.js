@@ -1,43 +1,34 @@
-import React, { useEffect, useState } from "react";
-import API from "../services/api";
+// src/components/ClaimsList.js
+import React from "react";
 
-export default function ClaimsList() {
-  const [claims, setClaims] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const token = localStorage.getItem("token");
+// ✅ 1. Component now accepts `claims` as a prop from its parent dashboard.
+export default function ClaimsList({ claims }) {
+  // ✅ 2. [DEBUG CODE] This log will fire every time the parent component passes new or updated data.
+  console.log('[Render DEBUG] ClaimsList component rendered with claims prop:', claims);
 
-  useEffect(() => {
-    const fetchClaims = async () => {
-      try {
-        const res = await API.get("/claims", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setClaims(res.data);
-      } catch (err) {
-        console.error("❌ Failed to fetch claims", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchClaims();
-  }, [token]);
-
-  if (loading) return <p>⏳ Loading claims...</p>;
+  // ✅ 3. The useEffect and loading state have been REMOVED.
+  //    The parent dashboard now controls the loading state. We just check if the prop is ready.
+  if (!claims) {
+    return <p>⏳ Loading claims...</p>;
+  }
 
   return (
     <div>
       <h2 className="fw-bold mb-4">📑 My Claims</h2>
       {claims.length === 0 ? (
-        <p className="text-muted">No claims submitted yet.</p>
+        <div className="card shadow-sm p-4 text-center">
+          <p className="text-muted mb-0">You have not submitted any claims yet.</p>
+        </div>
       ) : (
         <div className="row g-3">
           {claims.map((claim) => (
             <div className="col-md-4" key={claim.id}>
               <div className="card shadow-sm h-100">
+                <div className="card-header bg-light fw-bold">
+                  {claim.item?.name || "Unknown Item"}
+                </div>
                 <div className="card-body">
-                  <h5 className="card-title">{claim.item?.name || "Unknown Item"}</h5>
-                  <p className="card-text small">{claim.reason}</p>
+                  <p className="card-text small fst-italic">"{claim.reason}"</p>
                   <span
                     className={`badge ${
                       claim.status === "pending"
@@ -47,11 +38,11 @@ export default function ClaimsList() {
                         : "bg-danger"
                     }`}
                   >
-                    {claim.status}
+                    Status: {claim.status}
                   </span>
                 </div>
                 <div className="card-footer small text-muted">
-                  📅 {new Date(claim.createdAt).toLocaleDateString()}
+                  Submitted on: {new Date(claim.createdAt).toLocaleDateString()}
                 </div>
               </div>
             </div>

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+// src/components/StudentStats.js
+import React, { useState } from "react";
 import API from "../services/api";
 import {
   ResponsiveContainer,
@@ -10,30 +11,26 @@ import {
 } from "recharts";
 import "bootstrap/dist/css/bootstrap.min.css";
 
-export default function StudentStats() {
-  const [items, setItems] = useState([]);
-  const [selectedItem, setSelectedItem] = useState(null); // For lightbox
-  const [reason, setReason] = useState(""); // Claim form state
+// ✅ 1. Component now accepts `items` as a prop.
+export default function StudentStats({ items }) {
+  // ✅ 2. [DEBUG CODE] This will log every time the component re-renders with new data from the parent.
+  console.log('[Render DEBUG] StudentStats component rendered with items prop:', items);
+
+  // --- LOCAL UI STATE ---
+  // This state is specific to this component's UI (the modal) and should remain here.
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const token = localStorage.getItem("token");
 
-  useEffect(() => {
-    const fetchItems = async () => {
-      try {
-        const res = await API.get("/items", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setItems(res.data);
-      } catch (err) {
-        console.error("❌ Failed to fetch stats", err);
-      }
-    };
-    fetchItems();
-  }, [token]);
+  // ✅ 3. The useEffect for fetching items has been REMOVED.
+  //    The component is now much simpler and relies on its parent for data.
 
-  const totalItems = items.length;
-  const totalLost = items.filter((i) => i.type === "missing").length;
-  const totalFound = items.filter((i) => i.type === "found").length;
+  // ✅ 4. All calculations are now based on the `items` prop.
+  //    This ensures the stats are always in sync with the real-time data.
+  const totalItems = items ? items.length : 0;
+  const totalLost = items ? items.filter((i) => i.type === "missing").length : 0;
+  const totalFound = items ? items.filter((i) => i.type === "found").length : 0;
 
   const pieData = [
     { name: "Lost", value: totalLost },
@@ -41,29 +38,38 @@ export default function StudentStats() {
   ];
   const COLORS = ["#FF6B6B", "#4ECDC4"];
 
-  // ✅ Claim item
+  // ✅ 5. The handleClaim function remains here as it's a direct action within this component.
   const handleClaim = async (e) => {
     e.preventDefault();
     if (!reason.trim()) return alert("Please provide a reason");
 
     try {
       setSubmitting(true);
+      // [API ACTION DEBUG] Log the claim being sent.
+      console.log(`[API ACTION DEBUG] Submitting claim for itemId: ${selectedItem.id}`);
       await API.post(
         "/claims",
         { itemId: selectedItem.id, reason },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      // The Pusher event 'new-claim' will be sent to the Admin dashboard.
+      // This student will see their updated claims list if they navigate to the "My Claims" tab.
       alert("✅ Claim submitted successfully!");
       setSelectedItem(null);
       setReason("");
     } catch (err) {
       console.error("❌ Failed to submit claim", err);
-      alert("Failed to submit claim");
+      alert("Failed to submit claim. Check console for details.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ✅ 6. Add a loading check in case the items prop isn't ready on the first render.
+  if (!items) {
+    return <p>Loading student statistics...</p>;
+  }
 
   return (
     <div>
@@ -143,12 +149,8 @@ export default function StudentStats() {
               )}
               <div className="card-body">
                 <h5 className="card-title">{item.name}</h5>
-                <p className="card-text small">{item.description}</p>
-                <span
-                  className={`badge ${
-                    item.type === "missing" ? "bg-danger" : "bg-success"
-                  }`}
-                >
+                <p className="card-text small text-truncate">{item.description}</p>
+                <span className={`badge ${item.type === "missing" ? "bg-danger" : "bg-success"}`}>
                   {item.type}
                 </span>{" "}
                 <span className="badge bg-secondary">{item.category}</span>
@@ -172,7 +174,7 @@ export default function StudentStats() {
         >
           <div
             className="modal-dialog modal-lg modal-dialog-centered"
-            onClick={(e) => e.stopPropagation()} // prevent closing when clicking inside
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-content bg-dark">
               <div className="modal-header border-0">
@@ -187,23 +189,17 @@ export default function StudentStats() {
                 <img
                   src={`http://localhost:5000/uploads/${selectedItem.image}`}
                   alt={selectedItem.name}
-                  className="img-fluid rounded"
+                  className="img-fluid rounded mb-3"
+                  style={{ maxHeight: '60vh' }}
                 />
-                <p className="text-light mt-3">{selectedItem.description}</p>
-                <span
-                  className={`badge ${
-                    selectedItem.type === "missing"
-                      ? "bg-danger"
-                      : "bg-success"
-                  }`}
-                >
+                <p className="text-light">{selectedItem.description}</p>
+                <span className={`badge ${selectedItem.type === "missing" ? "bg-danger" : "bg-success"}`}>
                   {selectedItem.type}
                 </span>{" "}
                 <span className="badge bg-secondary">
                   {selectedItem.category}
                 </span>
 
-                {/* ✅ Claim Form */}
                 <form onSubmit={handleClaim} className="mt-4">
                   <div className="mb-3 text-start">
                     <label className="form-label text-light">
@@ -222,7 +218,7 @@ export default function StudentStats() {
                     className="btn btn-warning w-100"
                     disabled={submitting}
                   >
-                    {submitting ? "Submitting..." : "Claim Item"}
+                    {submitting ? "Submitting..." : "Claim This Item"}
                   </button>
                 </form>
               </div>

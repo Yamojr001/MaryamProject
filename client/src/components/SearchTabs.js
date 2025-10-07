@@ -1,86 +1,108 @@
+// src/components/SearchTabs.js
 import React, { useState, useEffect } from "react";
 import API from "../services/api";
 import ItemsTable from "./ItemsTable";
+import { FaSearch } from "react-icons/fa";
 
 export default function SearchTabs() {
-  const [activeTab, setActiveTab] = useState("category");
+  // State for search results
   const [items, setItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState("general");
-  const [selectedDate, setSelectedDate] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // State for filter controls
+  const [searchTerm, setSearchTerm] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
 
   const token = localStorage.getItem("token");
 
+  // This effect runs whenever a filter changes
   useEffect(() => {
-    const fetchItems = async () => {
+    const performSearch = async () => {
+      // Don't search on initial load if no filters are set
+      if (!searchTerm && !category && !status) {
+          setItems([]); // Clear results if filters are cleared
+          return;
+      }
+
+      setLoading(true);
       try {
-        const res = await API.get("/items", {
+        // Build the query string for the API
+        const params = new URLSearchParams({
+          q: searchTerm,
+          category: category,
+          status: status,
+        }).toString();
+        
+        console.log(`[API SEARCH] Searching with params: ${params}`);
+        const res = await API.get(`/search/filter?${params}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+
         setItems(res.data);
-        setCategories([...new Set(res.data.map((i) => i.category || "general"))]);
+        console.log(`[API SEARCH] Found ${res.data.length} items.`);
+
       } catch (err) {
-        console.error("❌ Failed to fetch items", err);
+        console.error("❌ Failed to perform search", err);
+      } finally {
+        setLoading(false);
       }
     };
-    fetchItems();
-  }, [token]);
+    
+    // Debounce the search to avoid too many API calls while typing
+    const timer = setTimeout(() => {
+      performSearch();
+    }, 500); // Wait 500ms after user stops typing
 
-  const filteredByCategory = items.filter((i) => (i.category || "general") === selectedCategory);
-  const filteredByDate = selectedDate
-    ? items.filter((i) => i.dateLost?.startsWith(selectedDate))
-    : [];
+    return () => clearTimeout(timer); // Cleanup timer
+
+  }, [searchTerm, category, status, token]); // Re-run effect when any of these change
 
   return (
     <div>
-      <h2 className="fw-bold mb-4">🔍 Search Items</h2>
-      <ul className="nav nav-tabs mb-3">
-        <li className="nav-item">
-          <button
-            className={`nav-link ${activeTab === "category" ? "active" : ""}`}
-            onClick={() => setActiveTab("category")}
-          >
-            By Category
-          </button>
-        </li>
-        <li className="nav-item">
-          <button
-            className={`nav-link ${activeTab === "date" ? "active" : ""}`}
-            onClick={() => setActiveTab("date")}
-          >
-            By Date
-          </button>
-        </li>
-      </ul>
-
-      {activeTab === "category" && (
-        <div>
-          <select
-            className="form-select mb-3"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          >
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-          <ItemsTable items={filteredByCategory} readOnly />
+      <h2 className="fw-bold mb-4">🔍 Advanced Item Search</h2>
+      
+      {/* Filter Controls UI */}
+      <div className="card shadow-sm p-3 mb-4">
+        <div className="row g-3 align-items-end">
+          <div className="col-md-6">
+            <label className="form-label">Search Term</label>
+            <div className="input-group">
+                <span className="input-group-text"><FaSearch /></span>
+                <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g., iPhone, black wallet, library..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
+          </div>
+          <div className="col-md-3">
+            <label className="form-label">Category</label>
+            <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="">All Categories</option>
+              <option value="electronics">Electronics</option>
+              <option value="clothing">Clothing</option>
+              <option value="books">Books & Stationery</option>
+              <option value="personal items">Personal Items</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div className="col-md-3">
+            <label className="form-label">Status</label>
+            <select className="form-select" value={status} onChange={e => setStatus(e.target.value)}>
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </div>
         </div>
-      )}
+      </div>
 
-      {activeTab === "date" && (
-        <div>
-          <input
-            type="date"
-            className="form-control mb-3"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-          />
-          <ItemsTable items={filteredByDate} readOnly />
-        </div>
-      )}
+      {/* Results Table */}
+      {loading ? <p>Searching...</p> : <ItemsTable items={items} readOnly />}
     </div>
   );
 }
