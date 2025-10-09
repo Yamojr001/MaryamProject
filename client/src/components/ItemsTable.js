@@ -1,8 +1,67 @@
 // src/components/ItemsTable.js
 import React from "react";
-import { FaEdit, FaTrash } from "react-icons/fa";
+import { FaEdit, FaTrash, FaGavel } from "react-icons/fa";
+import { Button, Tooltip, OverlayTrigger } from 'react-bootstrap';
 
-export default function ItemsTable({ items, onEdit, onDelete, onToggleStatus, readOnly = false }) {
+export default function ItemsTable({ items, onEdit, onDelete, onToggleStatus, onClaim, readOnly = false }) {
+  // Get the current user's role directly from localStorage.
+  const userRole = localStorage.getItem('role');
+
+  // Helper function to render action buttons based on role and item status/type
+  const renderActions = (item) => {
+    if (readOnly) {
+      return null; // No actions in read-only mode (e.g., reports)
+    }
+
+    // --- ADMIN ACTIONS ---
+    if (userRole === 'admin') {
+      return (
+        <>
+          <Button variant="info" size="sm" className="me-2" title="Edit Item" onClick={() => onEdit(item)}>
+            <FaEdit />
+          </Button>
+          <Button variant="danger" size="sm" title="Delete Item" onClick={() => onDelete(item.id)}>
+            <FaTrash />
+          </Button>
+        </>
+      );
+    }
+
+    // --- STUDENT ACTIONS ---
+    if (userRole === 'student') {
+      // ✅ 1. NEW LOGIC: A student can only claim an item if its type is 'found' AND its status is 'pending'.
+      if (item.type === 'found' && item.status === 'pending') {
+        return (
+          <Button variant="success" size="sm" onClick={() => onClaim(item)}> {/* Changed to green ('success') */}
+            <FaGavel className="me-1" /> Claim This Item
+          </Button>
+        );
+      }
+      
+      // ✅ 2. NEW LOGIC: If the item is 'missing', the button is disabled and red.
+      if (item.type === 'missing') {
+        // Use OverlayTrigger and Tooltip to explain why the button is disabled
+        return (
+          <OverlayTrigger
+            placement="top"
+            overlay={<Tooltip id={`tooltip-${item.id}`}>This item is reported as missing, not found. It cannot be claimed yet.</Tooltip>}
+          >
+            <span className="d-inline-block">
+              <Button variant="danger" size="sm" disabled style={{ pointerEvents: 'none' }}>
+                Cannot Claim
+              </Button>
+            </span>
+          </OverlayTrigger>
+        );
+      }
+
+      // If the item is 'found' but already claimed/resolved, show a simple message.
+      return <span className="text-muted small">Unavailable</span>;
+    }
+
+    return null;
+  };
+
   return (
     <div className="table-responsive">
       <table className="table table-striped table-hover shadow-sm">
@@ -11,18 +70,17 @@ export default function ItemsTable({ items, onEdit, onDelete, onToggleStatus, re
             <th>ID</th>
             <th>Image</th>
             <th>Name</th>
+            <th>Type</th> {/* Moved Type column for better visibility */}
             <th>Description</th>
             <th>Location</th>
             <th>Date Lost</th>
             <th>Status</th>
-            <th>Type</th>
-            <th>Category</th>
             <th>Uploader</th>
-            {!readOnly && <th>Actions</th>}
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {items.length > 0 ? (
+          {items && items.length > 0 ? (
             items.map((item) => (
               <tr key={item.id}>
                 <td>{item.id}</td>
@@ -31,58 +89,50 @@ export default function ItemsTable({ items, onEdit, onDelete, onToggleStatus, re
                     <img
                       src={`http://localhost:5000/uploads/${item.image}`}
                       alt={item.name}
-                      style={{ width: "50px", height: "50px", objectFit: "cover", cursor: "pointer" }}
+                      style={{ width: "60px", height: "60px", objectFit: "cover", borderRadius: '5px' }}
                     />
-                  ) : (
-                    "No Image"
-                  )}
+                  ) : ( "No Image" )}
                 </td>
                 <td>{item.name}</td>
+                {/* ✅ Type column is now more prominent */}
+                <td>
+                  <span className={`badge bg-${item.type === 'found' ? 'success' : 'danger'}`}>
+                    {item.type}
+                  </span>
+                </td>
                 <td>{item.description}</td>
                 <td>{item.location}</td>
                 <td>{new Date(item.dateLost).toLocaleDateString()}</td>
                 <td>
-                  {!readOnly ? (
-                    <button
-                      className={`btn btn-sm ${
-                        item.status === "pending"
-                          ? "btn-warning"
-                          : item.status === "approved"
-                          ? "btn-success"
-                          : "btn-secondary"
-                      }`}
+                  {userRole === 'admin' && !readOnly ? (
+                    <Button
+                      size="sm"
+                      variant={
+                        item.status === "pending" ? "warning"
+                        : item.status === "approved" ? "success"
+                        : "secondary"
+                      }
                       onClick={() => onToggleStatus(item)}
                     >
                       {item.status}
-                    </button>
+                    </Button>
                   ) : (
-                    <span className="badge bg-secondary">{item.status}</span>
+                    <span className={`badge bg-${
+                        item.status === "pending" ? "warning"
+                        : item.status === "approved" ? "success"
+                        : "secondary"
+                    }`}>{item.status}</span>
                   )}
                 </td>
-                <td>{item.type}</td>
-                <td>{item.category || "general"}</td>
                 <td>{item.uploader?.name || "N/A"}</td>
-                {!readOnly && (
-                  <td>
-                    <button
-                      className="btn btn-sm btn-info me-2"
-                      onClick={() => onEdit(item)}
-                    >
-                      <FaEdit />
-                    </button>
-                    <button
-                      className="btn btn-sm btn-danger"
-                      onClick={() => onDelete(item.id)}
-                    >
-                      <FaTrash />
-                    </button>
-                  </td>
-                )}
+                <td>
+                  {renderActions(item)}
+                </td>
               </tr>
             ))
           ) : (
             <tr>
-              <td colSpan={readOnly ? "10" : "11"} className="text-center">
+              <td colSpan="10" className="text-center p-4">
                 No items found.
               </td>
             </tr>

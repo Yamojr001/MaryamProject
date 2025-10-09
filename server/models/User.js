@@ -20,6 +20,15 @@ module.exports = (sequelize) => {
       allowNull: false,
       defaultValue: "0",
     },
+    // ✅ NEW FIELDS ADDED
+    phone: {
+      type: DataTypes.STRING,
+      allowNull: true, // Optional field
+    },
+    address: {
+      type: DataTypes.STRING,
+      allowNull: true, // Optional field
+    },
     role: {
       type: DataTypes.ENUM("admin", "student"),
       defaultValue: "student",

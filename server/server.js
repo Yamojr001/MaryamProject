@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const sequelize = require("./config/db");
 const searchRoutes = require('./routes/searchRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 require("dotenv").config();
 
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/search', searchRoutes)
 
 const claimRoutes = require("./routes/claimRoutes");
 app.use("/api/claims", claimRoutes);
+app.use('/api/admin', adminRoutes);
 
 
 // Start server

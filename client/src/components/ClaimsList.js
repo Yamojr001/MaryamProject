@@ -1,50 +1,70 @@
 // src/components/ClaimsList.js
 import React from "react";
+import { Button, Card, Badge } from 'react-bootstrap';
+import API from '../services/api';
 
-// ✅ 1. Component now accepts `claims` as a prop from its parent dashboard.
-export default function ClaimsList({ claims }) {
-  // ✅ 2. [DEBUG CODE] This log will fire every time the parent component passes new or updated data.
-  console.log('[Render DEBUG] ClaimsList component rendered with claims prop:', claims);
+export default function ClaimsList({ claims, setClaims }) {
+  const token = localStorage.getItem("token");
 
-  // ✅ 3. The useEffect and loading state have been REMOVED.
-  //    The parent dashboard now controls the loading state. We just check if the prop is ready.
-  if (!claims) {
-    return <p>⏳ Loading claims...</p>;
-  }
+  const handleResolve = async (itemId, claimId) => {
+    if (!window.confirm("Are you sure you have received this item? This action is final and will close the claim.")) return;
+    try {
+      console.log(`[ACTION DEBUG] Student resolving item #${itemId}`);
+      // Call the new backend endpoint
+      const res = await API.put(`/items/${itemId}/resolve`, {}, { headers: { Authorization: `Bearer ${token}` } });
+
+      // Update the local state to reflect the change immediately without a full refresh
+      setClaims(prevClaims =>
+        prevClaims.map(claim =>
+          claim.itemId === itemId ? { ...claim, item: res.data, status: 'resolved' } : claim
+        ).map(claim =>
+          claim.id === claimId ? { ...claim, status: 'resolved' } : claim
+        )
+      );
+      
+      alert('Item successfully marked as resolved. Thank you!');
+    } catch (err) {
+      console.error('Failed to resolve item:', err);
+      alert('Could not mark item as resolved. Please try again.');
+    }
+  };
+
+  if (!claims) return <p>⏳ Loading your claims...</p>;
 
   return (
     <div>
-      <h2 className="fw-bold mb-4">📑 My Claims</h2>
+      <h2 className="fw-bold mb-4">📑 My Submitted Claims</h2>
       {claims.length === 0 ? (
-        <div className="card shadow-sm p-4 text-center">
-          <p className="text-muted mb-0">You have not submitted any claims yet.</p>
-        </div>
+        <p className="text-muted">You have not submitted any claims yet.</p>
       ) : (
         <div className="row g-3">
           {claims.map((claim) => (
-            <div className="col-md-4" key={claim.id}>
-              <div className="card shadow-sm h-100">
-                <div className="card-header bg-light fw-bold">
-                  {claim.item?.name || "Unknown Item"}
-                </div>
-                <div className="card-body">
-                  <p className="card-text small fst-italic">"{claim.reason}"</p>
-                  <span
-                    className={`badge ${
-                      claim.status === "pending"
-                        ? "bg-warning text-dark"
-                        : claim.status === "approved"
-                        ? "bg-success"
-                        : "bg-danger"
-                    }`}
-                  >
+            <div className="col-lg-4 col-md-6" key={claim.id}>
+              <Card className="shadow-sm h-100">
+                <Card.Header className="fw-bold">{claim.item?.name || "Item not found"}</Card.Header>
+                <Card.Body>
+                  <Card.Text className="small fst-italic">Your Reason: "{claim.reason}"</Card.Text>
+                  <Badge bg={
+                      claim.status === "pending" ? "warning"
+                      : claim.status === "approved" ? "success"
+                      : claim.status === "rejected" ? "danger"
+                      : "secondary"
+                  }>
                     Status: {claim.status}
-                  </span>
-                </div>
-                <div className="card-footer small text-muted">
-                  Submitted on: {new Date(claim.createdAt).toLocaleDateString()}
-                </div>
-              </div>
+                  </Badge>
+                </Card.Body>
+                <Card.Footer>
+                  {/* ✅ Show resolve button ONLY if the claim status is 'approved' */}
+                  {claim.status === 'approved' && (
+                    <Button variant="primary" size="sm" className="w-100" onClick={() => handleResolve(claim.itemId, claim.id)}>
+                      I Have Received This Item (Mark as Resolved)
+                    </Button>
+                  )}
+                  <small className="text-muted d-block text-center mt-2">
+                    Submitted: {new Date(claim.createdAt).toLocaleDateString()}
+                  </small>
+                </Card.Footer>
+              </Card>
             </div>
           ))}
         </div>

@@ -3,20 +3,16 @@ const { User } = require("../models");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-// server/controllers/authController.js
 exports.register = async (req, res) => {
-  const { name, email, password, nin } = req.body;
+  const { name, email, password, nin, phone, address } = req.body;
   try {
-    // Validate name (no numbers)
     if (!/^[A-Za-z\s]+$/.test(name)) {
       return res.status(400).json({ message: "Name must contain only letters" });
     }
 
-    // Email check
     const exist = await User.findOne({ where: { email } });
     if (exist) return res.status(400).json({ message: "Email already exists" });
 
-    // NIN check (ignore "0")
     if (nin && nin !== "0") {
       const ninExist = await User.findOne({ where: { nin } });
       if (ninExist) {
@@ -30,6 +26,8 @@ exports.register = async (req, res) => {
       email,
       password: hashed,
       nin,
+      phone,    // ✅ Save phone
+      address,  // ✅ Save address
       role: "student",
     });
 
@@ -40,8 +38,6 @@ exports.register = async (req, res) => {
   }
 };
 
-
-// Login admin or student
 exports.login = async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -51,11 +47,7 @@ exports.login = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(401).json({ message: "Invalid credentials" });
 
-    const token = jwt.sign(
-      { id: user.id, role: user.role },
-      process.env.JWT_SECRET,  // ✅ FIX: use env var
-      { expiresIn: "1d" }
-    );
+    const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "1d" });
 
     res.json({
       message: "Login successful",
@@ -65,6 +57,8 @@ exports.login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        phone: user.phone,
+        address: user.address,
       },
     });
   } catch (err) {

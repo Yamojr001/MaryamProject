@@ -116,7 +116,7 @@ export default function ReportsTab({ items }) {
                     <FaBroom className="me-2" /> Clear Filters
                 </Button>
                 <Dropdown>
-                  <Dropdown.Toggle variant="primary" id="export-all-dropdown">
+                  <Dropdown.Toggle variant="success" id="export-all-dropdown">
                     <FaDownload className="me-2" /> Export Full Report ({items.length} items)
                   </Dropdown.Toggle>
                   <Dropdown.Menu>

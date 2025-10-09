@@ -2,146 +2,91 @@
 import React, { useState, useEffect } from "react";
 import API from "../services/api";
 import ItemsTable from "./ItemsTable";
-import { FaSearch } from "react-icons/fa";
+import { Modal, Button, Form, Alert } from 'react-bootstrap';
 
-export default function SearchTabs() {
-  // State for search results
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+// A reusable modal component for submitting a claim
+const ClaimModal = ({ item, show, handleClose, onClaimSuccess }) => {
+    const [reason, setReason] = useState('');
+    const [error, setError] = useState('');
+    const token = localStorage.getItem("token");
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        try {
+            console.log(`[Claim DEBUG] Submitting claim for item ID: ${item.id}`);
+            await API.post('/claims', { itemId: item.id, reason }, { headers: { Authorization: `Bearer ${token}` } });
+            onClaimSuccess();
+            handleClose();
+        } catch (err) {
+            setError(err.response?.data?.message || 'Failed to submit claim.');
+            console.error("Claim submission error:", err);
+        }
+    };
 
-  const token = localStorage.getItem("token");
+    if (!item) return null;
+
+    return (
+        <Modal show={show} onHide={handleClose} centered>
+            <Modal.Header closeButton>
+                <Modal.Title>Claim: {item.name}</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {error && <Alert variant="danger">{error}</Alert>}
+                <p>You are submitting a claim for the item described as: <strong>"{item.description}"</strong>.</p>
+                <Form onSubmit={handleSubmit}>
+                    <Form.Group className="mb-3">
+                        <Form.Label>Why do you believe this item is yours?</Form.Label>
+                        <Form.Control as="textarea" rows={4} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g., It has a specific scratch on the corner..." required />
+                    </Form.Group>
+                    <Button variant="primary" type="submit" className="w-100">Submit Claim</Button>
+                </Form>
+            </Modal.Body>
+        </Modal>
+    );
+};
+
+// Main search component
+export default function SearchTabs({items}) { // Now receives items as a prop from StudentDashboard
+  const [loading, setLoading] = useState(!items); // Set loading based on prop
+
+  // State for claim modal
+  const [showClaimModal, setShowClaimModal] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
-    const areFiltersActive = () => {
-      return searchTerm || category || status || (startDate && endDate);
-    };
+    if(items && items.length > 0) {
+      setLoading(false);
+    }
+  }, [items]);
 
-    const performSearch = async () => {
-      if (!areFiltersActive()) {
-        setItems([]);
-        setHasSearched(false);
-        return;
-      }
-
-      setLoading(true);
-      setHasSearched(true);
-      try {
-        const params = new URLSearchParams({
-          q: searchTerm,
-          category: category,
-          status: status,
-          startDate: startDate,
-          endDate: endDate,
-        }).toString();
-        
-        console.log(`[API SEARCH DEBUG] Searching with params: /search/filter?${params}`);
-        
-        const res = await API.get(`/search/filter?${params}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        setItems(res.data);
-        console.log(`[API SEARCH DEBUG] Found ${res.data.length} items.`);
-
-      } catch (err) {
-        console.error("❌ Failed to perform search", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    const timer = setTimeout(() => {
-      performSearch();
-    }, 500);
-
-    return () => clearTimeout(timer);
-
-  }, [searchTerm, category, status, startDate, endDate, token]);
+  // Handler to open the claim modal
+  const handleClaimClick = (item) => {
+    setSelectedItem(item);
+    setShowClaimModal(true);
+  };
 
   return (
     <div>
-      <h2 className="fw-bold mb-4">🔍 Advanced Item Search</h2>
+      <h2 className="fw-bold mb-4">🔍 All Available Items</h2>
+      <p className="text-muted">Browse all items currently in the system. If you see an item that belongs to you, you can submit a claim for it.</p>
       
-      <div className="card shadow-sm p-3 mb-4">
-        <div className="row g-3 align-items-end">
-          <div className="col-md-12">
-            <label className="form-label">Search Term</label>
-            <div className="input-group">
-                <span className="input-group-text"><FaSearch /></span>
-                <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g., iPhone, black wallet, library..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
-            </div>
-          </div>
-          
-          <div className="col-md-4">
-            <label className="form-label">Category</label>
-            <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
-              <option value="">All Categories</option>
-              <option value="Electronics">Electronics</option>
-              <option value="Clothing">Clothing</option>
-              <option value="Books & Stationery">Books & Stationery</option>
-              <option value="Personal Items">Personal Items</option>
-              <option value="Identification">Identification</option>
-              <option value="Jewelry & Accessories">Jewelry & Accessories</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div className="col-md-4">
-            <label className="form-label">Status</label>
-            <select className="form-select" value={status} onChange={e => setStatus(e.target.value)}>
-              <option value="">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="claimed">Claimed</option>
-            </select>
-          </div>
-          
-          <div className="col-md-4">
-            <div className="row g-2">
-                <div className="col-6">
-                    <label className="form-label">From Date</label>
-                    <input 
-                        type="date" 
-                        className="form-control" 
-                        value={startDate} 
-                        onChange={e => setStartDate(e.target.value)}
-                    />
-                </div>
-                <div className="col-6">
-                    <label className="form-label">To Date</label>
-                    <input 
-                        type="date" 
-                        className="form-control" 
-                        value={endDate} 
-                        onChange={e => setEndDate(e.target.value)}
-                    />
-                </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <h4 className="fw-bold mb-3">Search Results</h4>
       {loading ? (
-        <p>⏳ Searching...</p>
-      ) : hasSearched && items.length === 0 ? (
-        <div className="card p-4 text-center">
-            <p className="text-muted mb-0">No items found matching your criteria.</p>
-        </div>
+        <p>Loading items...</p>
       ) : (
-        <ItemsTable items={items} readOnly />
+        // Pass the onClaim handler to the ItemsTable
+        <ItemsTable items={items} onClaim={handleClaimClick} />
       )}
+      
+      {/* Render the claim modal */}
+      <ClaimModal 
+          item={selectedItem}
+          show={showClaimModal}
+          handleClose={() => setShowClaimModal(false)}
+          onClaimSuccess={() => {
+              alert('Your claim has been submitted for review!');
+          }}
+      />
     </div>
   );
 }

@@ -12,7 +12,8 @@ import {
   FaMoon,
   FaSun,
   FaSearch,
-  FaFileContract, // ✅ 1. Import new icon for the Reports tab
+  FaFileContract,
+  FaGavel, // ✅ 1. Import icon for the new Claims tab
 } from "react-icons/fa";
 import {
   PieChart,
@@ -27,8 +28,8 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import ItemsTable from "../components/ItemsTable";
-import ReportsTab from '../components/ReportsTab'; // ✅ 2. Import the new ReportsTab component
-import "../App.css";
+import ReportsTab from '../components/ReportsTab';
+import AdminClaimsTab from '../components/AdminClaimsTab'; // ✅ 2. Import the new AdminClaimsTab component
 
 // A reusable notification banner component
 const NotificationBanner = ({ message, onDismiss, type = 'info' }) => {
@@ -184,7 +185,14 @@ export default function AdminDashboard() {
         <ul className="nav flex-column">
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("dashboard")}><FaChartPie className="me-2" /> Dashboard</button></li>
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("items")}><FaBox className="me-2" /> All Items</button></li>
-          {/* ✅ 3. Add the Reports tab to the sidebar */}
+          
+          {/* ✅ 3. ADDED the Claims tab button to the sidebar */}
+          <li className="nav-item mb-2">
+            <button className="btn w-100 text-start" onClick={() => setActiveTab("claims")}>
+              <FaGavel className="me-2" /> Claim Requests
+            </button>
+          </li>
+          
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("reports")}><FaFileContract className="me-2" /> Reports</button></li>
           <li className="nav-item mb-2"><button className="btn w-100 text-start" onClick={() => setActiveTab("categories")}><FaFolder className="me-2" /> Categories</button></li>
         </ul>
@@ -235,7 +243,11 @@ export default function AdminDashboard() {
           </div>
         )}
         
-        {/* ✅ 4. Render the ReportsTab component and pass the real-time items state */}
+        {/* ✅ 4. ADDED the conditional render for the Claims tab */}
+        {activeTab === "claims" && (
+            <AdminClaimsTab />
+        )}
+
         {activeTab === "reports" && (
             <ReportsTab items={items} />
         )}
