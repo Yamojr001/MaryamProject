@@ -13,7 +13,7 @@ import {
   FaSun,
   FaSearch,
   FaFileContract,
-  FaGavel, // ✅ 1. Import icon for the new Claims tab
+  FaGavel,
 } from "react-icons/fa";
 import {
   PieChart,
@@ -29,7 +29,7 @@ import {
 } from "recharts";
 import ItemsTable from "../components/ItemsTable";
 import ReportsTab from '../components/ReportsTab';
-import AdminClaimsTab from '../components/AdminClaimsTab'; // ✅ 2. Import the new AdminClaimsTab component
+import AdminClaimsTab from '../components/AdminClaimsTab';
 
 // A reusable notification banner component
 const NotificationBanner = ({ message, onDismiss, type = 'info' }) => {
@@ -243,7 +243,6 @@ export default function AdminDashboard() {
           </div>
         )}
         
-        {/* ✅ 4. ADDED the conditional render for the Claims tab */}
         {activeTab === "claims" && (
             <AdminClaimsTab />
         )}
